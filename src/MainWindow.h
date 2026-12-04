@@ -1,0 +1,45 @@
+#pragma once
+
+#include <QMainWindow>
+#include <QMediaPlayer>
+#include <QAudioOutput>
+#include <QVideoSink>
+#include <QSlider>
+#include <QLabel>
+#include <QPushButton>
+
+#include "VideoView.h"
+
+class QKeyEvent;
+
+class MainWindow final : public QMainWindow
+{
+    Q_OBJECT
+
+public:
+    explicit MainWindow(QWidget *parent = nullptr);
+
+protected:
+    void keyPressEvent(QKeyEvent *event) override;
+
+private slots:
+    void openFile();
+    void togglePlayback();
+    void toggleClassic();
+    void toggleCompare();
+    void updatePosition(qint64 position);
+    void updateDuration(qint64 duration);
+    void seek(int value);
+    void receiveFrame(const QVideoFrame &frame);
+
+private:
+    QMediaPlayer *m_player = nullptr;
+    QAudioOutput *m_audio = nullptr;
+    QVideoSink *m_sink = nullptr;
+    VideoView *m_view = nullptr;
+    QSlider *m_seek = nullptr;
+    QLabel *m_status = nullptr;
+    QPushButton *m_playButton = nullptr;
+    QPushButton *m_classicButton = nullptr;
+    bool m_seeking = false;
+};
