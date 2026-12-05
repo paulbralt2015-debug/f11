@@ -50,12 +50,15 @@ private:
     QPushButton *m_classicButton = nullptr;
     QPushButton *m_exportButton = nullptr;
     QComboBox *m_aspectBox = nullptr;
+    QComboBox *m_exportAspectBox = nullptr;
+    QComboBox *m_exportSizeBox = nullptr;
     QProcess *m_exportProcess = nullptr;
     QPushButton *m_restoreAudioButton = nullptr;
     QDoubleSpinBox *m_restoreFrequency = nullptr;
     QDoubleSpinBox *m_restorePhase = nullptr;
     QDoubleSpinBox *m_restoreCutoff = nullptr;
     QCheckBox *m_restoreOnVideoExport = nullptr;
+    QCheckBox *m_lowpassEnabled = nullptr;
     QString m_currentFile;
     bool m_seeking = false;
     bool m_exporting = false;
