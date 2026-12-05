@@ -2,6 +2,7 @@
 
 #include <QMutexLocker>
 #include <QVector2D>
+#include <QRect>
 #include <cmath>
 
 static const char *vertexShader = R"(
@@ -35,22 +36,21 @@ vec3 toRgb(vec3 y) {
                 y.x - 1.106*y.y + 1.703*y.z);
 }
 
-/* Video adaptation of the NTSC composite encode/decode pass.
-   The original game's signal is sampled at the N64/VI raster scale. */
 vec3 compositeNtsc(vec2 pixel)
 {
     float line = floor(pixel.y);
-    float frequency = 0.25;
-    float halfPeriod = 0.5 / frequency;
+    const float frequency = 0.25;
+    const float halfPeriod = 0.5 / frequency;
     float ys = 0.0, yw = 0.0, is = 0.0, iw = 0.0, qs = 0.0, qw = 0.0;
 
+    // Reconstruct a composite waveform from neighboring luminance/chrominance.
     for (int k = -16; k <= 16; ++k) {
         float dx = float(k) * 0.25;
         float xs = pixel.x + dx;
         vec2 sampleUv = vec2(xs / imageSize.x, pixel.y / imageSize.y);
         vec3 yiq = toYiq(texture(videoTex,
                          clamp(sampleUv, vec2(0.0), vec2(1.0))).rgb);
-        float phase = 2.0 * PI * frequency * xs + PI * (line + framePhase);
+        float phase = 2.0 * PI * frequency * xs + PI * line;
         float signal = yiq.x + yiq.y * cos(phase) + yiq.z * sin(phase);
         float lumaWeight = abs(dx) <= halfPeriod ? 1.0 : 0.0;
         float iWeight = exp(-dx * dx / 2.0);
@@ -64,7 +64,17 @@ vec3 compositeNtsc(vec2 pixel)
     vec3 decoded = vec3(ys / max(yw, 0.0001),
                        1.9 * is / max(iw, 0.0001),
                        1.9 * qs / max(qw, 0.0001));
-    return clamp(toRgb(decoded) * 0.95, 0.0, 1.0);
+    vec3 rgb = toRgb(decoded);
+
+    // A restrained analog display response: mild scanline modulation,
+    // subtle chroma softness and low-amplitude time-varying signal noise.
+    float scan = 0.965 + 0.035 * cos(PI * pixel.y);
+    float grain = fract(sin(dot(floor(pixel), vec2(12.9898, 78.233)) +
+                            framePhase * 17.17) * 43758.5453) - 0.5;
+    rgb = (rgb - 0.5) * 1.035 + 0.5;
+    rgb *= scan;
+    rgb += grain * 0.009;
+    return clamp(rgb, 0.0, 1.0);
 }
 
 void main()
@@ -75,7 +85,8 @@ void main()
         return;
     }
 
-    vec3 classic = compositeNtsc(uv * imageSize);
+    vec2 pixel = uv * imageSize;
+    vec3 classic = compositeNtsc(pixel);
     if (compareOn != 0 && uv.x < 0.5)
         fragColor = vec4(original, 1.0);
     else
@@ -93,13 +104,11 @@ void VideoView::setFrame(const QImage &image)
 {
     if (image.isNull())
         return;
-
     {
         QMutexLocker locker(&m_mutex);
         m_frame = image.convertToFormat(QImage::Format_RGBA8888);
     }
-
-    m_framePhase = std::fmod(m_framePhase + 1.0f, 2.0f);
+    m_framePhase = std::fmod(m_framePhase + 1.0f, 10000.0f);
     update();
 }
 
@@ -112,6 +121,12 @@ void VideoView::setClassicEnabled(bool enabled)
 void VideoView::setCompareEnabled(bool enabled)
 {
     m_compare = enabled;
+    update();
+}
+
+void VideoView::setAspectMode(AspectMode mode)
+{
+    m_aspectMode = mode;
     update();
 }
 
@@ -142,8 +157,10 @@ void VideoView::resizeGL(int, int)
 
 void VideoView::paintGL()
 {
-    glViewport(0, 0, int(width() * devicePixelRatioF()),
-               int(height() * devicePixelRatioF()));
+    const qreal dpr = devicePixelRatioF();
+    const int widgetW = int(width() * dpr);
+    const int widgetH = int(height() * dpr);
+    glViewport(0, 0, widgetW, widgetH);
     glClearColor(0.025f, 0.025f, 0.025f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
@@ -152,9 +169,27 @@ void VideoView::paintGL()
         QMutexLocker locker(&m_mutex);
         frame = m_frame;
     }
-
-    if (frame.isNull() || !m_ready)
+    if (frame.isNull() || !m_ready || widgetW <= 0 || widgetH <= 0)
         return;
+
+    float targetAspect = float(frame.width()) / float(frame.height());
+    if (m_aspectMode == AspectMode::FourThree)
+        targetAspect = 4.0f / 3.0f;
+    else if (m_aspectMode == AspectMode::SixteenNine)
+        targetAspect = 16.0f / 9.0f;
+
+    int viewX = 0, viewY = 0, viewW = widgetW, viewH = widgetH;
+    if (m_aspectMode != AspectMode::Stretch) {
+        const float widgetAspect = float(widgetW) / float(widgetH);
+        if (widgetAspect > targetAspect) {
+            viewW = int(widgetH * targetAspect);
+            viewX = (widgetW - viewW) / 2;
+        } else {
+            viewH = int(widgetW / targetAspect);
+            viewY = (widgetH - viewH) / 2;
+        }
+    }
+    glViewport(viewX, viewY, viewW, viewH);
 
     const GLfloat vertices[] = {
         -1.f, -1.f, 0.f, 1.f,
