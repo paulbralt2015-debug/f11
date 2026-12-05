@@ -1,48 +1,34 @@
 # Classic Video Player
 
-Lecteur vidéo Windows autonome avec un filtre composite NTSC en temps réel,
-adapté du passage de rendu composite du projet pRizz/Iron-Sights.
+Lecteur vidéo Windows avec rendu composite NTSC en temps réel, comparaison original/filtré, modes de ratio et export MP4.
 
 ## Commandes
-
-- **TAB** : activer/désactiver le filtre Classic
+- **TAB** : activer/désactiver le rendu Classic
 - **Espace** : lecture/pause
-- **F11** : plein écran
-- **Comparer** : image originale à gauche, image filtrée à droite
+- **F11** : basculer le plein écran
+- **Échap** : quitter le plein écran
+- **Comparer** : original à gauche, rendu Classic à droite
 
-## Dépendances
+## Rendu Classic
+Le shader reconstruit un signal composite à partir des composantes YIQ sur un voisinage horizontal, puis le démodule. Il ajoute une légère réponse de lignes, du grain de signal et un contraste analogique modéré. C'est une interprétation vidéo NTSC inspirée du rendu composite du projet pRizz/Iron-Sights, pas une émulation matérielle exacte du N64/VI.
 
-- Windows 10/11 x64
-- Qt 6.8.3 avec le kit MSVC 2022 64-bit
-- CMake 3.21 ou plus récent
-- Visual Studio 2022 avec les outils C++ x64
-- GPU/pilote compatible OpenGL 3.3 Core
+## Ratio d'image
+- **Auto** : conserve le rapport d'image de la vidéo
+- **4:3** : affiche la vidéo dans un cadre 4:3
+- **16:9** : affiche la vidéo dans un cadre 16:9
+- **Étendu** : remplit toute la zone, avec déformation éventuelle
 
-## Compilation locale (Visual Studio 2022, sans Ninja)
+## Export MP4
+Le bouton **Exporter la vidéo** crée un fichier MP4 avec un traitement NTSC analogique hors ligne (adoucir/décaler légèrement la chrominance, contraste/saturation et bruit subtil). L'audio d'origine est copié sans réencodage.
+
+FFmpeg doit être installé et accessible dans le PATH, ou son exécutable `ffmpeg.exe` peut être sélectionné lorsque le lecteur le demande. Le rendu d'export est une approximation FFmpeg du look Classic en temps réel : il n'exécute pas le shader OpenGL pixel pour pixel.
+
+## Compilation (Windows 10/11 x64)
+Dépendances : Qt 6.8.3 MSVC 2022 64-bit, CMake 3.21+, Visual Studio 2022 C++ et pilote OpenGL 3.3 Core.
 
 ```bat
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH=C:\Qt\6.8.3\msvc2022_64
 cmake --build build --config Release
 ```
 
-L'exécutable se trouve dans `build\Release\ClassicVideoPlayer.exe`.
-
-## Formats vidéo
-
-La lecture et les codecs disponibles dépendent du backend Qt Multimedia et de
-la version de Qt installée. La compilation ne garantit pas que chaque conteneur
-ou codec sera pris en charge sur chaque machine.
-
-## Limites du filtre
-
-Le shader est une adaptation destinée à appliquer l'effet aux pixels d'une
-vidéo standard. Il ne reproduit pas bit à bit le pipeline N64/VI du jeu :
-l'échelle de pixels, le suréchantillonnage, le MSAA et certains paramètres du
-rendu original diffèrent.
-
-## Build automatique
-
-Chaque push sur `main` lance le workflow Windows de GitHub Actions. Le ZIP
-compilé est publié dans les artefacts du workflow.
-
-Voir le workflow dans `.github/workflows/windows-build.yml`.
+Le binaire se trouve dans `build\Release\ClassicVideoPlayer.exe`. Le workflow GitHub Actions Windows publie le ZIP compilé dans les artefacts.
