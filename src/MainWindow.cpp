@@ -194,16 +194,21 @@ void MainWindow::exportVideo()
     // Offline NTSC-inspired pass: soften chroma, add a slight chroma offset,
     // restrained analog noise and a gentle contrast/saturation adjustment.
     // Audio is copied without re-encoding.
-    const QString filter =
-        "format=yuv444p,chromashift=cbh=1:crh=-1,"
-        "eq=contrast=1.06:saturation=0.90:gamma=0.98,"
-        "noise=alls=2:allf=t+u,format=yuv420p";
-
     QStringList args;
     args << "-y" << "-i" << m_currentFile
-         << "-map" << "0:v:0" << "-map" << "0:a?"
-         << "-vf" << filter
-         << "-c:v" << "libx264" << "-preset" << "medium" << "-crf" << "18"
+         << "-map" << "0:v:0" << "-map" << "0:a?";
+
+    if (m_view->classicEnabled()) {
+        const QString filter =
+            "format=yuv444p,chromashift=cbh=1:crh=-1,"
+            "eq=contrast=1.06:saturation=0.90:gamma=0.98,"
+            "noise=alls=2:allf=t+u,format=yuv420p";
+        args << "-vf" << filter;
+    } else {
+        args << "-vf" << "format=yuv420p";
+    }
+
+    args << "-c:v" << "libx264" << "-preset" << "medium" << "-crf" << "18"
          << "-c:a" << "copy" << "-movflags" << "+faststart"
          << output;
 
