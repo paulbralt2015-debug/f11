@@ -60,6 +60,18 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     m_aspectBox->addItem("Ratio : Étendu", int(VideoView::AspectMode::Stretch));
     auto *fullscreen = new QPushButton("Plein écran (F11)", central);
     m_exportButton = new QPushButton("Exporter la vidéo", central);
+    m_exportAspectBox = new QComboBox(central);
+    m_exportAspectBox->addItem("Image : Original", "original");
+    m_exportAspectBox->addItem("Image : 4:3", "4:3");
+    m_exportAspectBox->addItem("Image : 16:9", "16:9");
+    m_exportAspectBox->addItem("Image : 1:1", "1:1");
+    m_exportSizeBox = new QComboBox(central);
+    m_exportSizeBox->addItem("Taille : Source", "source");
+    m_exportSizeBox->addItem("Taille : 480p", "480");
+    m_exportSizeBox->addItem("Taille : 720p", "720");
+    m_exportSizeBox->addItem("Taille : 1080p", "1080");
+    m_exportSizeBox->addItem("Taille : 1440p", "1440");
+    m_exportSizeBox->addItem("Taille : 2160p", "2160");
     m_status = new QLabel("Aucune vidéo ouverte", central);
 
     controls->addWidget(open);
@@ -67,6 +79,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     controls->addWidget(m_classicButton);
     controls->addWidget(compare);
     controls->addWidget(m_aspectBox);
+    controls->addWidget(m_exportAspectBox);
+    controls->addWidget(m_exportSizeBox);
     controls->addWidget(fullscreen);
     controls->addWidget(m_exportButton);
     controls->addStretch();
@@ -96,6 +110,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     m_restoreCutoff->setValue(10000.0);
     m_restoreCutoff->setSuffix(" Hz");
     m_restoreCutoff->setToolTip("Fréquence de coupure du filtre passe-bas");
+    m_lowpassEnabled = new QCheckBox("Activer le passe-bas", central);
+    m_lowpassEnabled->setChecked(true);
+    m_lowpassEnabled->setToolTip("Active le filtre passe-bas après la démodulation audio");
     m_restoreOnVideoExport = new QCheckBox("Appliquer à l'export vidéo", central);
     m_restoreAudioButton = new QPushButton("Exporter audio restauré", central);
     audioRestore->addWidget(audioLabel);
@@ -104,6 +121,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     audioRestore->addWidget(m_restorePhase);
     audioRestore->addWidget(new QLabel("Passe-bas :", central));
     audioRestore->addWidget(m_restoreCutoff);
+    audioRestore->addWidget(m_lowpassEnabled);
     audioRestore->addWidget(m_restoreOnVideoExport);
     audioRestore->addWidget(m_restoreAudioButton);
     audioRestore->addStretch();
@@ -239,15 +257,23 @@ void MainWindow::exportVideo()
     args << "-y" << "-i" << m_currentFile
          << "-map" << "0:v:0" << "-map" << "0:a?";
 
+    QStringList videoFilters;
     if (m_view->classicEnabled()) {
-        const QString filter =
-            "format=yuv444p,chromashift=cbh=1:crh=-1,"
-            "eq=contrast=1.06:saturation=0.90:gamma=0.98,"
-            "noise=alls=2:allf=t+u,format=yuv420p";
-        args << "-vf" << filter;
-    } else {
-        args << "-vf" << "format=yuv420p";
+        videoFilters << "format=yuv444p,chromashift=cbh=1:crh=-1,eq=contrast=1.06:saturation=0.90:gamma=0.98,noise=alls=2:allf=t+u";
     }
+    const QString aspect = m_exportAspectBox->currentData().toString();
+    if (aspect == "4:3")
+        videoFilters << "crop='if(gte(iw/ih,4/3),ih*4/3,iw)':'if(gte(iw/ih,4/3),ih,iw/(4/3))'";
+    else if (aspect == "16:9")
+        videoFilters << "crop='if(gte(iw/ih,16/9),ih*16/9,iw)':'if(gte(iw/ih,16/9),ih,iw/(16/9))'";
+    else if (aspect == "1:1")
+        videoFilters << "crop='min(iw,ih)':'min(iw,ih)'";
+
+    const QString size = m_exportSizeBox->currentData().toString();
+    if (size != "source")
+        videoFilters << QString("scale=-2:%1").arg(size.toInt());
+    videoFilters << "format=yuv420p";
+    args << "-vf" << videoFilters.join(",");
 
     args << "-c:v" << "libx264" << "-preset" << "medium" << "-crf" << "18";
     if (m_restoreOnVideoExport->isChecked()) {
@@ -285,9 +311,13 @@ QString MainWindow::audioRestorationFilter() const
     const QString expression = QString("2*val(ch)*cos(2*PI*%.3f*t+%.6f)")
                                    .arg(frequency, 0, 'f', 3)
                                    .arg(phaseRadians, 0, 'f', 6);
-    return QString("aresample=48000,aeval=exprs=%1:c=same,lowpass=f=%2:p=2,alimiter=limit=0.95")
-        .arg(expression)
-        .arg(cutoff, 0, 'f', 0);
+    QStringList filters;
+    filters << "aresample=48000"
+            << QString("aeval=exprs=%1:c=same").arg(expression);
+    if (m_lowpassEnabled->isChecked())
+        filters << QString("lowpass=f=%1:p=2").arg(cutoff, 0, 'f', 0);
+    filters << "alimiter=limit=0.95";
+    return filters.join(",");
 }
 
 void MainWindow::exportRestoredAudio()
