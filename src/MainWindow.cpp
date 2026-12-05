@@ -260,6 +260,7 @@ void MainWindow::exportVideo()
 
     m_exporting = true;
     m_exportButton->setEnabled(false);
+    m_restoreAudioButton->setEnabled(false);
     m_status->setText("Export vidéo en cours…");
     m_exportProcess->start(ffmpeg, args);
 }
