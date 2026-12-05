@@ -7,6 +7,8 @@
 #include <QSlider>
 #include <QLabel>
 #include <QPushButton>
+#include <QComboBox>
+#include <QProcess>
 
 #include "VideoView.h"
 
@@ -27,6 +29,8 @@ private slots:
     void togglePlayback();
     void toggleClassic();
     void toggleCompare();
+    void toggleFullscreen();
+    void exportVideo();
     void updatePosition(qint64 position);
     void updateDuration(qint64 duration);
     void seek(int value);
@@ -41,5 +45,10 @@ private:
     QLabel *m_status = nullptr;
     QPushButton *m_playButton = nullptr;
     QPushButton *m_classicButton = nullptr;
+    QPushButton *m_exportButton = nullptr;
+    QComboBox *m_aspectBox = nullptr;
+    QProcess *m_exportProcess = nullptr;
+    QString m_currentFile;
     bool m_seeking = false;
+    bool m_exporting = false;
 };
