@@ -18,6 +18,22 @@ Le shader reconstruit un signal composite à partir des composantes YIQ sur un v
 - **16:9** : affiche la vidéo dans un cadre 16:9
 - **Étendu** : remplit toute la zone, avec déformation éventuelle
 
+## Restauration audio analogique (inversion spectrale 12,8 kHz)
+
+Le lecteur inclut un traitement audio hors ligne pour les enregistrements dont le son a été brouillé par inversion spectrale autour d'une porteuse proche de 12,8 kHz.
+
+Réglages disponibles :
+- **Fréquence porteuse** : 10 à 16 kHz (défaut 12 800 Hz)
+- **Phase** : -180° à +180° pour ajuster la démodulation à l'enregistrement
+- **Passe-bas** : 3 à 12 kHz (défaut 10 kHz)
+
+Le traitement multiplie chaque canal par une porteuse sinusoïdale régénérée, puis applique un filtre passe-bas pour récupérer la bande audio. Un limiteur évite les crêtes excessives.
+
+- **Exporter audio restauré** : crée un fichier WAV PCM 48 kHz.
+- **Appliquer à l'export vidéo** : active la restauration audio lors de l'export MP4 (audio réencodé en AAC). Si la case est décochée, la piste audio originale est copiée sans modification.
+
+FFmpeg doit être installé et accessible dans le PATH, ou son exécutable ffmpeg.exe peut être sélectionné. Ce traitement est un désembrouillage hors ligne : la lecture en temps réel n'est pas modifiée. Il convient aux enregistrements utilisant effectivement une inversion spectrale compatible avec une démodulation autour de 12,8 kHz ; tous les brouillages audio analogiques ne sont pas identiques.
+
 ## Export MP4
 Le bouton **Exporter la vidéo** crée un fichier MP4 avec un traitement NTSC analogique hors ligne (adoucir/décaler légèrement la chrominance, contraste/saturation et bruit subtil). L'audio d'origine est copié sans réencodage.
 
