@@ -9,6 +9,8 @@
 #include <QPushButton>
 #include <QComboBox>
 #include <QProcess>
+#include <QDoubleSpinBox>
+#include <QCheckBox>
 
 #include "VideoView.h"
 
@@ -31,6 +33,7 @@ private slots:
     void toggleCompare();
     void toggleFullscreen();
     void exportVideo();
+    void exportRestoredAudio();
     void updatePosition(qint64 position);
     void updateDuration(qint64 duration);
     void seek(int value);
@@ -48,7 +51,14 @@ private:
     QPushButton *m_exportButton = nullptr;
     QComboBox *m_aspectBox = nullptr;
     QProcess *m_exportProcess = nullptr;
+    QPushButton *m_restoreAudioButton = nullptr;
+    QDoubleSpinBox *m_restoreFrequency = nullptr;
+    QDoubleSpinBox *m_restorePhase = nullptr;
+    QDoubleSpinBox *m_restoreCutoff = nullptr;
+    QCheckBox *m_restoreOnVideoExport = nullptr;
     QString m_currentFile;
     bool m_seeking = false;
     bool m_exporting = false;
+    QString audioRestorationFilter() const;
+    QString findFfmpeg();
 };
