@@ -12,6 +12,8 @@
 #include <QMessageBox>
 #include <QFile>
 #include <QDir>
+#include <QDoubleSpinBox>
+#include <QCheckBox>
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 {
@@ -70,6 +72,43 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     controls->addStretch();
     controls->addWidget(m_status);
     layout->addLayout(controls);
+
+    // Analog audio spectral-inversion restoration controls.
+    auto *audioRestore = new QHBoxLayout;
+    auto *audioLabel = new QLabel("Restauration audio 12,8 kHz :", central);
+    m_restoreFrequency = new QDoubleSpinBox(central);
+    m_restoreFrequency->setRange(10000.0, 16000.0);
+    m_restoreFrequency->setDecimals(1);
+    m_restoreFrequency->setSingleStep(10.0);
+    m_restoreFrequency->setValue(12800.0);
+    m_restoreFrequency->setSuffix(" Hz");
+    m_restoreFrequency->setToolTip("Fréquence de la porteuse de démodulation");
+    m_restorePhase = new QDoubleSpinBox(central);
+    m_restorePhase->setRange(-180.0, 180.0);
+    m_restorePhase->setDecimals(1);
+    m_restorePhase->setValue(0.0);
+    m_restorePhase->setSuffix("°");
+    m_restorePhase->setToolTip("Phase de la porteuse (à ajuster selon l'enregistrement)");
+    m_restoreCutoff = new QDoubleSpinBox(central);
+    m_restoreCutoff->setRange(3000.0, 12000.0);
+    m_restoreCutoff->setDecimals(0);
+    m_restoreCutoff->setSingleStep(250.0);
+    m_restoreCutoff->setValue(10000.0);
+    m_restoreCutoff->setSuffix(" Hz");
+    m_restoreCutoff->setToolTip("Fréquence de coupure du filtre passe-bas");
+    m_restoreOnVideoExport = new QCheckBox("Appliquer à l'export vidéo", central);
+    m_restoreAudioButton = new QPushButton("Exporter audio restauré", central);
+    audioRestore->addWidget(audioLabel);
+    audioRestore->addWidget(m_restoreFrequency);
+    audioRestore->addWidget(new QLabel("Phase :", central));
+    audioRestore->addWidget(m_restorePhase);
+    audioRestore->addWidget(new QLabel("Passe-bas :", central));
+    audioRestore->addWidget(m_restoreCutoff);
+    audioRestore->addWidget(m_restoreOnVideoExport);
+    audioRestore->addWidget(m_restoreAudioButton);
+    audioRestore->addStretch();
+    layout->addLayout(audioRestore);
+
     setCentralWidget(central);
 
     connect(open, &QPushButton::clicked, this, &MainWindow::openFile);
@@ -78,6 +117,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     connect(compare, &QPushButton::clicked, this, &MainWindow::toggleCompare);
     connect(fullscreen, &QPushButton::clicked, this, &MainWindow::toggleFullscreen);
     connect(m_exportButton, &QPushButton::clicked, this, &MainWindow::exportVideo);
+    connect(m_restoreAudioButton, &QPushButton::clicked, this, &MainWindow::exportRestoredAudio);
     connect(m_aspectBox, &QComboBox::currentIndexChanged, this, [this](int index) {
         m_view->setAspectMode(static_cast<VideoView::AspectMode>(m_aspectBox->itemData(index).toInt()));
     });
@@ -108,12 +148,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
             this, [this](int exitCode, QProcess::ExitStatus) {
         m_exporting = false;
         m_exportButton->setEnabled(true);
+        m_restoreAudioButton->setEnabled(true);
         if (exitCode == 0) {
             m_status->setText("Export terminé");
-            QMessageBox::information(this, "Export vidéo", "La vidéo a été exportée avec succès.");
+            QMessageBox::information(this, "Export terminé", "Le fichier a été exporté avec succès.");
         } else {
             m_status->setText("Échec de l'export (code " + QString::number(exitCode) + ")");
-            QMessageBox::warning(this, "Export vidéo",
+            QMessageBox::warning(this, "Export audio/vidéo",
                 "FFmpeg n'a pas pu terminer l'export. Vérifie le fichier source et les codecs FFmpeg.");
         }
     });
@@ -121,6 +162,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
         if (m_exporting) {
             m_exporting = false;
             m_exportButton->setEnabled(true);
+            m_restoreAudioButton->setEnabled(true);
             QMessageBox::critical(this, "FFmpeg introuvable",
                 "Impossible de démarrer FFmpeg. Installe FFmpeg ou sélectionne ffmpeg.exe dans la fenêtre suivante.");
         }
@@ -191,9 +233,8 @@ void MainWindow::exportVideo()
     if (output.isEmpty())
         return;
 
-    // Offline NTSC-inspired pass: soften chroma, add a slight chroma offset,
-    // restrained analog noise and a gentle contrast/saturation adjustment.
-    // Audio is copied without re-encoding.
+    // Offline NTSC-inspired video pass. Audio can optionally be restored
+    // from 12.8 kHz spectral inversion during the same export.
     QStringList args;
     args << "-y" << "-i" << m_currentFile
          << "-map" << "0:v:0" << "-map" << "0:a?";
@@ -208,13 +249,77 @@ void MainWindow::exportVideo()
         args << "-vf" << "format=yuv420p";
     }
 
-    args << "-c:v" << "libx264" << "-preset" << "medium" << "-crf" << "18"
-         << "-c:a" << "copy" << "-movflags" << "+faststart"
-         << output;
+    args << "-c:v" << "libx264" << "-preset" << "medium" << "-crf" << "18";
+    if (m_restoreOnVideoExport->isChecked()) {
+        args << "-af" << audioRestorationFilter()
+             << "-c:a" << "aac" << "-b:a" << "192k";
+    } else {
+        args << "-c:a" << "copy";
+    }
+    args << "-movflags" << "+faststart" << output;
 
     m_exporting = true;
     m_exportButton->setEnabled(false);
     m_status->setText("Export vidéo en cours…");
+    m_exportProcess->start(ffmpeg, args);
+}
+
+QString MainWindow::findFfmpeg()
+{
+    QString ffmpeg = QStandardPaths::findExecutable("ffmpeg");
+    if (ffmpeg.isEmpty()) {
+        ffmpeg = QFileDialog::getOpenFileName(this, "Sélectionner ffmpeg.exe", QString(),
+                                               "FFmpeg (ffmpeg.exe);;Tous les fichiers (*.*)");
+    }
+    return ffmpeg;
+}
+
+QString MainWindow::audioRestorationFilter() const
+{
+    // Synchronous heterodyne: multiply each channel by a regenerated carrier,
+    // then low-pass the sum product to recover the baseband audio.
+    const double frequency = m_restoreFrequency->value();
+    const double phaseRadians = m_restorePhase->value() * 3.14159265358979323846 / 180.0;
+    const double cutoff = m_restoreCutoff->value();
+    const QString expression = QString("2*val(ch)*cos(2*PI*%.3f*t+%.6f)")
+                                   .arg(frequency, 0, 'f', 3)
+                                   .arg(phaseRadians, 0, 'f', 6);
+    return QString("aresample=48000,aeval=exprs=%1:c=same,lowpass=f=%2:p=2,alimiter=limit=0.95")
+        .arg(expression)
+        .arg(cutoff, 0, 'f', 0);
+}
+
+void MainWindow::exportRestoredAudio()
+{
+    if (m_currentFile.isEmpty()) {
+        QMessageBox::information(this, "Restauration audio", "Ouvre d'abord une vidéo contenant une piste audio.");
+        return;
+    }
+    if (m_exporting)
+        return;
+
+    const QString ffmpeg = findFfmpeg();
+    if (ffmpeg.isEmpty())
+        return;
+
+    const QString suggested = QFileInfo(m_currentFile).completeBaseName() + "_audio_restored.wav";
+    const QString output = QFileDialog::getSaveFileName(this, "Exporter le son restauré",
+        QFileInfo(m_currentFile).absolutePath() + QDir::separator() + suggested,
+        "Audio WAV (*.wav)");
+    if (output.isEmpty())
+        return;
+
+    QStringList args;
+    args << "-y" << "-i" << m_currentFile
+         << "-map" << "0:a:0" << "-vn"
+         << "-af" << audioRestorationFilter()
+         << "-c:a" << "pcm_s16le" << "-ar" << "48000"
+         << output;
+
+    m_exporting = true;
+    m_restoreAudioButton->setEnabled(false);
+    m_exportButton->setEnabled(false);
+    m_status->setText("Restauration audio 12,8 kHz en cours…");
     m_exportProcess->start(ffmpeg, args);
 }
 
