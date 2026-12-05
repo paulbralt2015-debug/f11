@@ -25,7 +25,7 @@ Le lecteur inclut un traitement audio hors ligne pour les enregistrements dont l
 Réglages disponibles :
 - **Fréquence porteuse** : 10 à 16 kHz (défaut 12 800 Hz)
 - **Phase** : -180° à +180° pour ajuster la démodulation à l'enregistrement
-- **Passe-bas** : 3 à 12 kHz (défaut 10 kHz)
+- **Passe-bas** : filtre activable/désactivable, coupure réglable de 3 à 12 kHz (défaut 10 kHz)
 
 Le traitement multiplie chaque canal par une porteuse sinusoïdale régénérée, puis applique un filtre passe-bas pour récupérer la bande audio. Un limiteur évite les crêtes excessives.
 
@@ -33,6 +33,10 @@ Le traitement multiplie chaque canal par une porteuse sinusoïdale régénérée
 - **Appliquer à l'export vidéo** : active la restauration audio lors de l'export MP4 (audio réencodé en AAC). Si la case est décochée, la piste audio originale est copiée sans modification.
 
 FFmpeg doit être installé et accessible dans le PATH, ou son exécutable ffmpeg.exe peut être sélectionné. Ce traitement est un désembrouillage hors ligne : la lecture en temps réel n'est pas modifiée. Il convient aux enregistrements utilisant effectivement une inversion spectrale compatible avec une démodulation autour de 12,8 kHz ; tous les brouillages audio analogiques ne sont pas identiques.
+
+## Format et taille d'image à l'export
+
+Les menus d'export permettent de choisir le cadrage **Original, 4:3, 16:9 ou 1:1**, ainsi que la hauteur de sortie **Source, 480p, 720p, 1080p, 1440p ou 2160p**. Le cadrage fixe recadre l'image sans l'étirer ; la taille choisie conserve le rapport du cadrage et utilise une largeur paire compatible avec H.264. Le choix Source conserve la définition d'origine.
 
 ## Export MP4
 Le bouton **Exporter la vidéo** crée un fichier MP4 avec un traitement NTSC analogique hors ligne (adoucir/décaler légèrement la chrominance, contraste/saturation et bruit subtil). L'audio d'origine est copié sans réencodage.
