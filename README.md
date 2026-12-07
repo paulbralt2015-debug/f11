@@ -52,3 +52,8 @@ cmake --build build --config Release
 ```
 
 Le binaire se trouve dans `build\Release\ClassicVideoPlayer.exe`. Le workflow GitHub Actions Windows publie le ZIP compilé dans les artefacts.
+
+
+## Rotation réelle de la vidéo
+
+Le menu **Rotation** propose 0°, 90°, 180° et 270°. Cette rotation est appliquée aux pixels des images pendant l'export MP4 via les filtres FFmpeg `transpose`, `hflip` et `vflip` : elle est donc permanente dans le fichier exporté et ne dépend pas de l'orientation de l'écran ou de la fenêtre du lecteur. Les rotations de 90° et 270° inversent la largeur et la hauteur. La rotation ne modifie pas le fichier source.
