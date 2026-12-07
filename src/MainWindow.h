@@ -50,6 +50,7 @@ private:
     QPushButton *m_classicButton = nullptr;
     QPushButton *m_exportButton = nullptr;
     QComboBox *m_aspectBox = nullptr;
+    QComboBox *m_rotationBox = nullptr;
     QComboBox *m_exportAspectBox = nullptr;
     QComboBox *m_exportSizeBox = nullptr;
     QProcess *m_exportProcess = nullptr;
