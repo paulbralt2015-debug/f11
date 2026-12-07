@@ -60,6 +60,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     m_aspectBox->addItem("Ratio : Étendu", int(VideoView::AspectMode::Stretch));
     auto *fullscreen = new QPushButton("Plein écran (F11)", central);
     m_exportButton = new QPushButton("Exporter la vidéo", central);
+    m_rotationBox = new QComboBox(central);
+    m_rotationBox->addItem("Rotation : 0°", 0);
+    m_rotationBox->addItem("Rotation : 90°", 90);
+    m_rotationBox->addItem("Rotation : 180°", 180);
+    m_rotationBox->addItem("Rotation : 270°", 270);
+    m_rotationBox->setToolTip("Rotation réelle appliquée aux pixels pendant l'export MP4");
     m_exportAspectBox = new QComboBox(central);
     m_exportAspectBox->addItem("Image : Original", "original");
     m_exportAspectBox->addItem("Image : 4:3", "4:3");
@@ -79,6 +85,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     controls->addWidget(m_classicButton);
     controls->addWidget(compare);
     controls->addWidget(m_aspectBox);
+    controls->addWidget(m_rotationBox);
     controls->addWidget(m_exportAspectBox);
     controls->addWidget(m_exportSizeBox);
     controls->addWidget(fullscreen);
@@ -258,6 +265,15 @@ void MainWindow::exportVideo()
          << "-map" << "0:v:0" << "-map" << "0:a?";
 
     QStringList videoFilters;
+    // Rotate actual video pixels during export, not only the preview.
+    const int rotation = m_rotationBox->currentData().toInt();
+    if (rotation == 90)
+        videoFilters << "transpose=clock";
+    else if (rotation == 180)
+        videoFilters << "hflip,vflip";
+    else if (rotation == 270)
+        videoFilters << "transpose=cclock";
+
     if (m_view->classicEnabled()) {
         videoFilters << "format=yuv444p,chromashift=cbh=1:crh=-1,eq=contrast=1.06:saturation=0.90:gamma=0.98,noise=alls=2:allf=t+u";
     }
